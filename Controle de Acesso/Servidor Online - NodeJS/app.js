@@ -172,10 +172,24 @@ app.post('/new_face_capture.fcgi', function (req, res) {
     console.log("endpoint: NEW FACE CAPTURE");
     console.log("Data: ");
     console.log("Length: " + req.body.length);
-    console.log(req.body);
+    if (typeof req.body.image !== "string") {
+        console.log("Invalid image: field missing or not a string");
+        return res.status(400).json({ error: "invalid image" });
+    }
     const imageData = req.body.image.replace(/ /g, '+'); // adjust field name if different
     if (imageData && image_file != "") {
+        // Strict base64 check: valid alphabet, correct padding, length multiple of 4
+        const isBase64 = imageData.length % 4 === 0 &&
+            /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(imageData);
+        if (!isBase64) {
+            console.log("Invalid image: not valid base64 data");
+            return res.status(400).json({ error: "image is not valid base64" });
+        }
         const buffer = Buffer.from(imageData, "base64");
+        if (buffer.length === 0) {
+            console.log("Invalid image: decoded data is empty");
+            return res.status(400).json({ error: "image is empty" });
+        }
         fs.writeFileSync(image_file, buffer);
         console.log(`Image saved: ${image_file}`);
     }
