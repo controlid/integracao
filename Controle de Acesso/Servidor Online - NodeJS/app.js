@@ -156,12 +156,9 @@ app.post('/new_user_identified.fcgi', function (req, res) {
     res.json(access_answer);
 })
 
-// Endpoint new face image
+// Endpoint new biometric template
 app.post('/new_biometric_template.fcgi', function (req, res) {
     console.log("endpoint: NEW BIOMETRIC TEMPLATE");
-    console.log("Data: ");
-    console.log("Length: " + req.body.length);
-    console.log(req.body);
     pending = false;
     res.json(catra_access_answer);
 })
@@ -170,27 +167,19 @@ var image_file = args.imageFile
 // Endpoint new face capture
 app.post('/new_face_capture.fcgi', function (req, res) {
     console.log("endpoint: NEW FACE CAPTURE");
-    console.log("Data: ");
-    console.log("Length: " + req.body.length);
-    if (typeof req.body.image !== "string") {
-        console.log("Invalid image: field missing or not a string");
+    if (typeof req.body.image !== "string" || !req.body.image) {
+        console.log("Invalid image: expected a non-empty string");
         return res.status(400).json({ error: "invalid image" });
     }
-    const imageData = req.body.image.replace(/ /g, '+'); // adjust field name if different
-    if (imageData && image_file != "") {
-        // Strict base64 check: valid alphabet, correct padding, length multiple of 4
-        const isBase64 = imageData.length % 4 === 0 &&
-            /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(imageData);
-        if (!isBase64) {
-            console.log("Invalid image: not valid base64 data");
-            return res.status(400).json({ error: "image is not valid base64" });
-        }
-        const buffer = Buffer.from(imageData, "base64");
-        if (buffer.length === 0) {
-            console.log("Invalid image: decoded data is empty");
-            return res.status(400).json({ error: "image is empty" });
-        }
-        fs.writeFileSync(image_file, buffer);
+    // Only form decoding can turn '+' into a space.
+    const imageData = req.is('application/x-www-form-urlencoded')
+        ? req.body.image.replace(/ /g, '+') : req.body.image;
+    if (imageData.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(imageData)) {
+        console.log("Invalid image: not valid base64 data");
+        return res.status(400).json({ error: "image is not valid base64" });
+    }
+    if (image_file) {
+        fs.writeFileSync(image_file, Buffer.from(imageData, "base64"));
         console.log(`Image saved: ${image_file}`);
     }
     pending = false;
